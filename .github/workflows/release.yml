@@ -112,20 +112,25 @@ jobs:
         shell: bash
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
           TARBALL: ${{ steps.pack.outputs.tarball }}
           VERSION: ${{ steps.pack.outputs.version }}
         run: |
+          set -euo pipefail
           package=@gocodealone/mission-control-provider-sdk
           registry=https://npm.pkg.github.com
-          if npm view "$package@$VERSION" version --registry="$registry" >/dev/null 2>&1; then
+          presence=$(bash scripts/package-version-presence.sh "$VERSION")
+          if [[ "$presence" == present ]]; then
             mkdir -p "$RUNNER_TEMP/existing-package"
             existing=$(npm pack "$package@$VERSION" --registry="$registry" \
               --pack-destination "$RUNNER_TEMP/existing-package" --silent)
             built_digest=$(sha256sum "sdk/typescript/$TARBALL" | cut -d' ' -f1)
             existing_digest=$(sha256sum "$RUNNER_TEMP/existing-package/$existing" | cut -d' ' -f1)
             [[ "$built_digest" == "$existing_digest" ]]
-          else
+          elif [[ "$presence" == absent ]]; then
             npm publish "sdk/typescript/$TARBALL" --registry="$registry"
+          else
+            exit 1
           fi
       - name: Attest npm package provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
@@ -144,20 +149,20 @@ jobs:
           TARBALL: ${{ steps.pack.outputs.tarball }}
           VERSION: ${{ steps.pack.outputs.version }}
         run: |
-          package_api=/orgs/GoCodeAlone/packages/npm/mission-control-provider-sdk
-          for attempt in $(seq 1 12); do
-            if gh api "$package_api" >"$RUNNER_TEMP/package.json" 2>/dev/null; then
-              break
+          set -euo pipefail
+          # Only an authenticated, complete census reporting explicit absence
+          # may be retried for eventual package visibility. Unknown is fatal.
+          presence=absent
+          for attempt in 1 2 3; do
+            presence=$(bash scripts/package-version-presence.sh "$VERSION")
+            if [[ "$presence" == present ]]; then break; fi
+            [[ "$presence" == absent ]]
+            if [[ "$attempt" -lt 3 ]]; then
+              printf 'waiting for exact package version visibility (attempt %s)\n' "$attempt" >&2
+              sleep 5
             fi
-            printf 'waiting for package metadata (attempt %s)\n' "$attempt" >&2
-            sleep 5
           done
-          jq -e '.visibility == "public" and .repository.full_name == "GoCodeAlone/mission-control-edge"' \
-            "$RUNNER_TEMP/package.json" >/dev/null
-          gh api "$package_api/versions?per_page=100" >"$RUNNER_TEMP/versions.json"
-          jq -e --arg version "$VERSION" \
-            '[.[] | select(.name == $version)] | length == 1' \
-            "$RUNNER_TEMP/versions.json" >/dev/null
+          [[ "$presence" == present ]]
 
           mkdir -p "$RUNNER_TEMP/published-package"
           published=$(npm pack "@gocodealone/mission-control-provider-sdk@$VERSION" \

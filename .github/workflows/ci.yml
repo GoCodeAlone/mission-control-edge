@@ -230,6 +230,37 @@ jobs:
       # while that setup is configured; keep this job's dependency/build gates.
       - name: Build Go packages
         run: go build ./...
+      - name: Test package presence census
+        run: bash scripts/test-package-version-presence.sh
+
+  release-package-presence:
+    name: ci/release-package-presence
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'GoCodeAlone/mission-control-edge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Verify exact current source and package presence
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          observed=$(git rev-parse HEAD) || exit 1
+          [[ "$observed" == "$GITHUB_SHA" ]]
+          observed=$(timeout -k 2s 10s gh api repos/GoCodeAlone/mission-control-edge/commits/main --jq 'select(.commit.verification.verified == true) | .sha' 2>/dev/null) || exit 1
+          [[ "$observed" == "$GITHUB_SHA" ]]
+          version=$(jq -er '.version' sdk/typescript/package.json)
+          jq -e --arg version "$version" '.version == $version and .packages[""].version == $version' sdk/typescript/package-lock.json >/dev/null
+          presence=$(bash scripts/package-version-presence.sh "$version")
+          [[ "$presence" == present || "$presence" == absent ]]
+          observed=$(timeout -k 2s 10s gh api repos/GoCodeAlone/mission-control-edge/commits/main --jq 'select(.commit.verification.verified == true) | .sha' 2>/dev/null) || exit 1
+          [[ "$observed" == "$GITHUB_SHA" ]]
+          printf 'release_package_presence source=%s version=%s presence=%s\n' "$GITHUB_SHA" "$version" "$presence"
 
   clean-consumer:
     name: ci/clean-consumer
