@@ -67,7 +67,7 @@ authorized versions through public interfaces.
 
 ## Development
 
-Development and release builds use Go 1.27.1. Go SDK consumers remain supported
+Development and release builds use Go 1.27.5. Go SDK consumers remain supported
 on Go 1.26.4, which CI checks separately with race tests, vet and the previous
 pinned linter, with automatic toolchain switching disabled. The compatibility
 lint configuration preserves all existing rules, including the previous

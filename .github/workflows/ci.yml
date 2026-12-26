@@ -202,9 +202,7 @@ jobs:
     name: ci/security
     runs-on: ubuntu-latest
     permissions:
-      actions: read
       contents: read
-      security-events: write
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -227,17 +225,11 @@ jobs:
         run: >-
           go-licenses check --include_tests
           --disallowed_types=forbidden,restricted,reciprocal,unknown ./...
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea  # v4.39.4
-        with:
-          languages: go
-          build-mode: manual
-      - name: Build for CodeQL
+      # GitHub's required default CodeQL setup independently analyzes Go,
+      # Actions and JavaScript/TypeScript. Advanced SARIF uploads are refused
+      # while that setup is configured; keep this job's dependency/build gates.
+      - name: Build Go packages
         run: go build ./...
-      - name: Analyze with CodeQL
-        uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea  # v4.39.4
-        with:
-          category: /language:go
 
   clean-consumer:
     name: ci/clean-consumer
