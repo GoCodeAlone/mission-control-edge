@@ -33,7 +33,7 @@ Go consumers can depend on the public protocol, provider, and conformance
 packages directly:
 
 ```sh
-GOWORK=off go get github.com/GoCodeAlone/mission-control-edge@v0.1.0
+GOWORK=off go get github.com/GoCodeAlone/mission-control-edge@v0.1.2
 ```
 
 The TypeScript SDK is published to GitHub Packages. GitHub's npm registry
@@ -41,7 +41,7 @@ requires authentication even for public packages:
 
 ```sh
 export NODE_AUTH_TOKEN="$(gh auth token)"
-npm install @gocodealone/mission-control-provider-sdk@0.1.0 \
+npm install @gocodealone/mission-control-provider-sdk@0.1.2 \
   --registry=https://npm.pkg.github.com
 ```
 
